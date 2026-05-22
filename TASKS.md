@@ -1,0 +1,107 @@
+# Mosquito Flight Competition Tasks
+
+## Goal
+
+과거 400ms 동안 40ms 간격으로 관측된 11개 3D 좌표를 사용해, 마지막 관측 시점 이후 80ms의 모기 위치를 예측한다.
+
+## Current Status
+
+- [x] 데이터 구조 확인
+- [x] 랜덤 샘플 기반 EDA 스크립트 작성
+- [x] 판단용 EDA 리포트 생성 스크립트 작성
+- [ ] 전체 train 기준 baseline 평가
+
+## Task List
+
+### 1. Full Baseline Evaluation
+
+- [ ] train 10,000개 전체 CSV 로딩
+- [ ] 라벨과 ID 매칭 검증
+- [ ] baseline 예측 함수 구현
+- [ ] baseline별 3D error 계산
+- [ ] 평균, 중앙값, 95%, 99% 분위수 비교
+- [ ] 결과 CSV 저장
+
+Candidate baselines:
+
+- `last_position`: 마지막 관측 좌표 그대로 사용
+- `recent_velocity_2step`: 최근 40ms 이동량을 2 step 외삽
+- `mean_velocity_2step`: 전체 400ms 평균 이동량을 2 step 외삽
+- `recent_2step_mean_velocity`: 최근 2개 이동량 평균을 2 step 외삽
+- `recent_3step_mean_velocity`: 최근 3개 이동량 평균을 2 step 외삽
+- `recent_accel_2step`: 최근 속도와 최근 가속도 기반 외삽
+- `damped_velocity`: 최근 속도를 약간 줄인 외삽
+
+Expected output:
+
+- `reports/baseline_eval/baseline_summary.csv`
+- `reports/baseline_eval/baseline_errors.csv`
+- `reports/baseline_eval/summary.md`
+
+### 2. Feature Table Generation
+
+- [ ] train/test CSV를 샘플당 1-row feature table로 변환
+- [ ] 원본 11개 좌표 feature 추가
+- [ ] 마지막 좌표 기준 상대좌표 feature 추가
+- [ ] 속도, 가속도, 이동거리 feature 추가
+- [ ] 방향 변화량 feature 추가
+- [ ] train target을 `target - last_position` 형태로 추가
+- [ ] feature table 저장
+
+Expected output:
+
+- `artifacts/features/train_features.csv`
+- `artifacts/features/test_features.csv`
+
+### 3. Validation Strategy
+
+- [ ] random KFold 평가 함수 작성
+- [ ] 위치 구간 기반 split 검토
+- [ ] 속도/이동량 구간 기반 split 검토
+- [ ] baseline과 ML 모델을 같은 지표로 비교
+
+Primary metric:
+
+- 3D Euclidean distance error
+
+### 4. First ML Model
+
+- [ ] Ridge regression baseline 학습
+- [ ] target 후보 비교
+  - `target_position`
+  - `target - last_position`
+  - `target - recent_velocity_2step_prediction`
+- [ ] CV 점수와 baseline 점수 비교
+- [ ] 예측 오차가 큰 샘플 분석
+
+### 5. Tree-Based Models
+
+- [ ] ExtraTrees 또는 RandomForest 실험
+- [ ] 설치 가능하면 LightGBM/XGBoost/CatBoost 실험
+- [ ] overfit 여부 확인
+- [ ] feature importance 확인
+
+### 6. Ensemble And Postprocessing
+
+- [ ] 강한 baseline과 ML residual 모델 결합
+- [ ] 여러 모델 평균 실험
+- [ ] 큰 오차 샘플의 공통 패턴 확인
+- [ ] 보정 규칙 적용 여부 판단
+
+### 7. Submission Pipeline
+
+- [ ] test feature 생성
+- [ ] 최종 모델 예측
+- [ ] `sample_submission.csv` 형식 검증
+- [ ] 제출 파일 저장
+
+Expected output:
+
+- `submissions/submission_baseline.csv`
+- `submissions/submission_model.csv`
+
+## Next Task
+
+다음 작업은 `1. Full Baseline Evaluation`이다.
+
+이 단계에서 train 전체 기준으로 가장 강한 물리 baseline을 확정하고, 이후 모든 ML 모델은 이 baseline보다 나은지를 기준으로 판단한다.

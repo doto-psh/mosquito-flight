@@ -1,0 +1,11 @@
+check,value
+train_files,10000
+test_files,10000
+label_rows,10000
+label_duplicate_ids,0
+submission_rows,10000
+submission_duplicate_ids,0
+train_files_missing_labels,0
+labels_missing_train_files,0
+test_files_missing_submission_rows,0
+submission_rows_missing_test_files,0

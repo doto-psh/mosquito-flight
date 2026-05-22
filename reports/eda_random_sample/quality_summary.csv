@@ -1,0 +1,3 @@
+split,checked_files,columns_ok,timesteps_ok,numeric_ok,row_count_modes,missing_values_total,duplicate_timesteps_total
+train,300,300,300,300,{11: 300},0,0
+test,300,300,300,300,{11: 300},0,0
