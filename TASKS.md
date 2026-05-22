@@ -11,6 +11,7 @@
 - [x] 판단용 EDA 리포트 생성 스크립트 작성
 - [x] 전체 train 기준 baseline 평가
 - [x] feature table 생성
+- [x] validation strategy 생성
 
 ## Task List
 
@@ -58,10 +59,10 @@ Expected output:
 
 ### 3. Validation Strategy
 
-- [ ] random KFold 평가 함수 작성
-- [ ] 위치 구간 기반 split 검토
-- [ ] 속도/이동량 구간 기반 split 검토
-- [ ] baseline과 ML 모델을 같은 지표로 비교
+- [x] random KFold 평가 함수 작성
+- [x] 위치 구간 기반 split 검토
+- [x] 속도/이동량 구간 기반 split 검토
+- [x] baseline과 ML 모델을 같은 지표로 비교
 
 Primary metric:
 
@@ -105,6 +106,6 @@ Expected output:
 
 ## Next Task
 
-다음 작업은 `3. Validation Strategy`이다.
+다음 작업은 `4. First ML Model`이다.
 
-이 단계에서 baseline과 이후 ML 모델을 비교할 수 있는 검증 전략을 만든다.
+이 단계에서 Ridge regression 기반 첫 ML 모델을 학습하고, baseline보다 검증 성능이 개선되는지 확인한다.

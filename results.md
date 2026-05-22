@@ -196,6 +196,40 @@ uv run python generate_features.py
   - 대회 평가가 명중률 중심이라면 평균 오차를 아주 조금 줄이는 모델보다 큰 오차를 줄이는 모델이 더 유리할 수도 있다.
 - 다음 단계에서는 target 컬럼을 제외한 공통 feature로 검증 전략을 만들고, baseline과 이후 ML 모델을 같은 split과 같은 지표로 비교해야 한다.
 
+## 2026-05-22: Validation Strategy
+
+### 실행
+
+```bash
+uv run python validation_strategy.py
+```
+
+주요 산출물:
+
+- `artifacts/validation/split_assignments.csv`
+- `artifacts/validation/split_assignments.parquet`
+- `reports/validation/baseline_overall_summary.csv`
+- `reports/validation/baseline_by_split.csv`
+- `reports/validation/baseline_worst_fold_summary.csv`
+- `reports/validation/split_diagnostics.csv`
+- `reports/validation/summary.md`
+
+### 결과
+
+- 전체 기준 최고 baseline: `recent_velocity_2step` / mean error `0.012941 m`
+- `recent_velocity_2step`: mean `0.012941`, p95 `0.044800`, p99 `0.093991`, hit@5cm `0.9571`
+- `damped_velocity`: mean `0.013866`, p95 `0.043166`, p99 `0.088552`, hit@5cm `0.9609`
+- random KFold에서 `recent_velocity_2step` fold mean range: `0.012534` ~ `0.013390`
+- `recent_velocity_2step`의 worst mean split: `recent_speed_quantile` fold `4` / `0.019210 m`
+
+### 해석
+
+- random KFold는 fold별 평균 오차 범위가 좁으면 안정적인 기본 검증 기준으로 사용할 수 있다.
+- 위치/속도 quantile split은 특정 구간에서 baseline이 약해지는지 확인하는 stress test 역할을 한다.
+- target distance quantile split은 label 기반이므로 모델 선택용으로 쓰지 않고, 난이도별 진단 지표로만 사용한다.
+- 이후 ML 모델은 random KFold 평균 성능을 기본으로 보되, quantile split의 worst fold와 hit-rate proxy도 함께 비교해야 한다.
+- 평균 오차만 개선하고 tail error나 hit-rate가 나빠지는 모델은 대회 목표와 맞지 않을 수 있다.
+
 ## Results Logging Rule
 
 - 각 task 스크립트를 실행한 뒤 `results.md`에 다음 내용을 반드시 누적한다.
