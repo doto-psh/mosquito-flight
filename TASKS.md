@@ -14,6 +14,7 @@
 - [x] validation strategy 생성
 - [x] first ML model 학습
 - [x] tree-based models 실험
+- [x] ensemble/postprocessing 실험
 
 ## Task List
 
@@ -89,10 +90,10 @@ Primary metric:
 
 ### 6. Ensemble And Postprocessing
 
-- [ ] 강한 baseline과 ML residual 모델 결합
-- [ ] 여러 모델 평균 실험
-- [ ] 큰 오차 샘플의 공통 패턴 확인
-- [ ] 보정 규칙 적용 여부 판단
+- [x] 강한 baseline과 ML residual 모델 결합
+- [x] 여러 모델 평균 실험
+- [x] 큰 오차 샘플의 공통 패턴 확인
+- [x] 보정 규칙 적용 여부 판단
 
 ### 7. Submission Pipeline
 
@@ -108,6 +109,6 @@ Expected output:
 
 ## Next Task
 
-다음 작업은 `6. Ensemble And Postprocessing`이다.
+다음 작업은 `7. Submission Pipeline`이다.
 
-이 단계에서 `recent_velocity_2step`, `damped_velocity`, Ridge, ExtraTrees 예측을 조합해 평균 오차와 tail error를 함께 개선할 수 있는지 확인한다.
+이 단계에서 최종 후보 모델 또는 앙상블을 test에 적용해 제출 파일을 생성한다.

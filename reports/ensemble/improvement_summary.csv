@@ -1,0 +1,3 @@
+scope,count,improved_count,worsened_count,improved_rate,mean_improvement,median_improvement
+overall,10000,1229,8771,0.1229,9.689356606063322e-05,0.0
+recent_speed_quantile_4,2000,1229,771,0.6145,0.000484467830303166,0.00039449464477957046

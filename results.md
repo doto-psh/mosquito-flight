@@ -340,6 +340,59 @@ uv run python train_tree_models.py
   - 다음 Ensemble/Postprocessing 단계에서는 `recent_velocity_2step`, `damped_velocity`, Ridge, ExtraTrees를 조합해 평균 개선과 tail 개선을 동시에 노린다.
   - 특히 빠른 속도 구간에서는 baseline과 tree의 선택적 blending 또는 속도 기반 후처리를 검토한다.
 
+## 2026-05-22: Ensemble And Postprocessing
+
+### 실행
+
+```bash
+uv run python ensemble_postprocess.py
+```
+
+주요 산출물:
+
+- `artifacts/models/ensemble/oof_predictions.csv`
+- `artifacts/models/ensemble/ensemble_metadata.json`
+- `reports/ensemble/ensemble_summary.csv`
+- `reports/ensemble/stress_split_summary.csv`
+- `reports/ensemble/improvement_summary.csv`
+- `reports/ensemble/top_errors.csv`
+- `reports/ensemble/grid_search_results.csv`
+- `reports/ensemble/summary.md`
+
+### 결과
+
+- best ensemble/postprocessing: `fast_shrink_tree_vs_baseline_0.5`
+- best mean error: `0.012285 m`
+- ExtraTrees mean error: `0.012382 m`
+- recent velocity baseline mean error: `0.012941 m`
+- best p95/p99: `0.040274` / `0.083241`
+- best hit@5cm: `0.9644`
+- worst recent speed stress fold: `4` / mean `0.018772 m`
+- improvement vs tree: `1229` improved / `8771` worsened
+
+### 해석
+
+- best ensemble은 평균 error 기준으로 ExtraTrees보다 추가 개선됐다.
+  - `fast_shrink_tree_vs_baseline_0.5` mean error는 `0.012285 m`이고 ExtraTrees는 `0.012382 m`이다.
+  - 개선폭은 약 `0.000097 m`로 매우 작지만, 빠른 속도 구간에서 tree 예측을 baseline 쪽으로 절반 줄이는 규칙이 전체 평균에 도움이 됐다.
+  - 이 규칙은 전체 샘플 중 `recent_speed_quantile == 4`인 2,000개에만 적용된다.
+- 빠른 속도 구간에서는 목적한 대로 개선됐다.
+  - best ensemble의 recent speed fold 4 mean error는 `0.018772 m`이다.
+  - ExtraTrees의 같은 fold mean error는 `0.019257 m`였으므로, 빠른 속도 최상위 구간 보정에는 효과가 있다.
+  - 전체 개선 샘플 1,229개가 모두 빠른 속도 구간에서 발생했고, 해당 구간의 개선률은 61.45%다.
+- 하지만 tail metric은 ExtraTrees 단일 모델보다 약간 악화됐다.
+  - best ensemble p95/p99는 `0.040274` / `0.083241`이고, ExtraTrees는 `0.039750` / `0.082177`이다.
+  - hit@5cm도 best ensemble `0.9644`, ExtraTrees `0.9654`로 ExtraTrees가 더 낫다.
+  - 즉 best ensemble은 mean error를 낮추는 대신 tail/hit-rate를 약간 희생한다.
+- 최종 후보 선택은 평가 반경에 따라 달라질 수 있다.
+  - 평균 3D error를 우선하면 `fast_shrink_tree_vs_baseline_0.5`가 현재 best다.
+  - hit-rate 또는 tail 안정성을 더 우선하면 `extratrees_residual_deeper`가 더 낫다.
+  - 대회가 명중률 중심이라고 했으므로, Submission Pipeline에서는 두 후보를 모두 생성하는 것이 합리적이다.
+- 다음 판단:
+  - 제출 후보 1: `extratrees_residual_deeper`
+  - 제출 후보 2: `fast_shrink_tree_vs_baseline_0.5`
+  - 다음 단계에서는 test feature에 두 규칙을 모두 적용해 별도 submission 파일을 만들고, 가능하면 둘 다 제출 비교 후보로 유지한다.
+
 ## Results Logging Rule
 
 - 각 task 스크립트를 실행한 뒤 `results.md`에 다음 내용을 반드시 누적한다.
