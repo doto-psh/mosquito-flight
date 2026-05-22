@@ -9,18 +9,18 @@
 - [x] 데이터 구조 확인
 - [x] 랜덤 샘플 기반 EDA 스크립트 작성
 - [x] 판단용 EDA 리포트 생성 스크립트 작성
-- [ ] 전체 train 기준 baseline 평가
+- [x] 전체 train 기준 baseline 평가
 
 ## Task List
 
 ### 1. Full Baseline Evaluation
 
-- [ ] train 10,000개 전체 CSV 로딩
-- [ ] 라벨과 ID 매칭 검증
-- [ ] baseline 예측 함수 구현
-- [ ] baseline별 3D error 계산
-- [ ] 평균, 중앙값, 95%, 99% 분위수 비교
-- [ ] 결과 CSV 저장
+- [x] train 10,000개 전체 CSV 로딩
+- [x] 라벨과 ID 매칭 검증
+- [x] baseline 예측 함수 구현
+- [x] baseline별 3D error 계산
+- [x] 평균, 중앙값, 95%, 99% 분위수 비교
+- [x] 결과 CSV 저장
 
 Candidate baselines:
 
@@ -102,6 +102,6 @@ Expected output:
 
 ## Next Task
 
-다음 작업은 `1. Full Baseline Evaluation`이다.
+다음 작업은 `2. Feature Table Generation`이다.
 
-이 단계에서 train 전체 기준으로 가장 강한 물리 baseline을 확정하고, 이후 모든 ML 모델은 이 baseline보다 나은지를 기준으로 판단한다.
+이 단계에서 train/test CSV를 모델 학습과 제출 예측에 공통으로 사용할 수 있는 샘플당 1-row feature table로 변환한다.
