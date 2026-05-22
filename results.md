@@ -393,6 +393,88 @@ uv run python ensemble_postprocess.py
   - 제출 후보 2: `fast_shrink_tree_vs_baseline_0.5`
   - 다음 단계에서는 test feature에 두 규칙을 모두 적용해 별도 submission 파일을 만들고, 가능하면 둘 다 제출 비교 후보로 유지한다.
 
+## 2026-05-22: Submission Pipeline
+
+### 실행
+
+```bash
+uv run python make_submission.py
+```
+
+주요 산출물:
+
+- `submissions/submission_recent_velocity_2step.csv`
+- `submissions/submission_extratrees_residual_deeper.csv`
+- `submissions/submission_fast_shrink_tree_vs_baseline_0.5.csv`
+- `submissions/submission_final.csv`
+- `reports/submission/submission_summary.csv`
+- `reports/submission/prediction_shift_summary.csv`
+- `reports/submission/summary.md`
+
+### 결과
+
+- final submission: `submission_final.csv`
+- row count: `10000`
+- fast speed rule 적용 test 샘플 수: `1633`
+- 모든 제출 파일은 `data/sample_submission.csv`의 `id` 순서와 컬럼 순서를 유지한다.
+
+### 해석
+
+- `submission_final.csv`는 OOF mean error가 가장 낮았던 ensemble 규칙을 test에 적용한 파일이다.
+- 명중률/tail 안정성을 더 우선하는 경우를 대비해 ExtraTrees 단일 모델 제출 파일도 함께 생성했다.
+- fast speed rule은 train의 recent speed 상위 20% 기준 threshold를 test에 적용한 deterministic postprocessing이다.
+- test에서는 fast speed rule이 1,633개 샘플에 적용됐다.
+  - train에서는 상위 20% 기준이라 2,000개 샘플에 적용됐지만, test에서는 같은 threshold 기준으로 16.33%만 해당한다.
+  - 이는 test의 recent speed 분포가 train보다 약간 낮거나 빠른 구간 비중이 작을 수 있음을 시사한다.
+- prediction shift는 정상 범위로 보인다.
+  - baseline과 ExtraTrees의 평균 예측 거리 차이는 약 `0.003879 m`다.
+  - ExtraTrees와 final ensemble의 평균 거리 차이는 약 `0.000590 m`로, ensemble 후처리는 test 예측을 크게 흔들지 않는다.
+  - 따라서 `submission_final.csv`는 ExtraTrees를 기반으로 빠른 속도 일부 샘플만 보수적으로 조정한 제출 파일로 해석할 수 있다.
+- 제출 우선순위:
+  - 1순위: `submission_final.csv`
+  - 2순위: `submission_extratrees_residual_deeper.csv`
+  - 3순위: `submission_recent_velocity_2step.csv`
+- 다음 단계는 제출 후 리더보드 결과를 `results.md`에 기록하고, public score 기준으로 최종 후보를 선택하는 것이다.
+
+## 2026-05-22: Public Leaderboard Result
+
+### 제출
+
+- 제출 파일: `submissions/submission_final.csv`
+- Public score: `0.625`
+- 평가 산식: `R-Hit@1cm`
+
+```python
+import numpy as np
+
+def r_hit(pred, true):
+    R_HIT = 0.01
+    distance = np.linalg.norm(np.asarray(pred) - np.asarray(true), axis=-1)
+    return np.mean(distance <= R_HIT)
+```
+
+### 기존 OOF 기준 비교
+
+- `recent_velocity_2step` OOF hit@1cm: `0.5788`
+- `extratrees_residual_deeper` OOF hit@1cm: `0.5975`
+- `fast_shrink_tree_vs_baseline_0.5` OOF hit@1cm: `0.6050`
+- 제출한 `submission_final.csv`의 public hit@1cm: `0.625`
+
+### 해석
+
+- 리더보드 평가는 평균 거리 오차가 아니라 `1cm 이내 적중률`이다.
+- 기존 파이프라인은 `hit_rate_0.01m`을 계산하긴 했지만, 최종 모델 선택은 주로 `mean_error` 기준으로 했다.
+- 따라서 현재 제출 파일은 R-Hit@1cm에 직접 최적화된 결과가 아니다.
+- Public score `0.625`는 OOF hit@1cm `0.6050`보다 높으므로 test public subset에서는 OOF보다 약간 유리하게 나온 것으로 보인다.
+- 최고 점수 `0.7`과의 차이는 평균 오차를 줄이는 것보다 `0.01m` 경계 근처 샘플을 안쪽으로 더 많이 밀어 넣는 전략이 필요하다는 뜻이다.
+
+### 다음 판단
+
+- 다음 실험부터는 primary metric을 `mean_error`가 아니라 `R-Hit@1cm`로 바꾼다.
+- 기존 mean-error best ensemble 대신, OOF hit@1cm가 가장 높은 후보를 우선 선택한다.
+- 후보별 `0.008m ~ 0.015m` 구간 샘플을 분석해 1cm 경계 근처에서 어떤 모델/후처리가 더 유리한지 확인한다.
+- 후처리 grid search도 `mean_error` 최소가 아니라 `hit_rate_0.01m` 최대 기준으로 다시 수행한다.
+
 ## Results Logging Rule
 
 - 각 task 스크립트를 실행한 뒤 `results.md`에 다음 내용을 반드시 누적한다.

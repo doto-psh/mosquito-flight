@@ -15,6 +15,7 @@
 - [x] first ML model 학습
 - [x] tree-based models 실험
 - [x] ensemble/postprocessing 실험
+- [x] submission pipeline 생성
 
 ## Task List
 
@@ -97,10 +98,10 @@ Primary metric:
 
 ### 7. Submission Pipeline
 
-- [ ] test feature 생성
-- [ ] 최종 모델 예측
-- [ ] `sample_submission.csv` 형식 검증
-- [ ] 제출 파일 저장
+- [x] test feature 생성
+- [x] 최종 모델 예측
+- [x] `sample_submission.csv` 형식 검증
+- [x] 제출 파일 저장
 
 Expected output:
 
@@ -109,6 +110,6 @@ Expected output:
 
 ## Next Task
 
-다음 작업은 `7. Submission Pipeline`이다.
+다음 작업은 `submission 제출 및 리더보드 결과 기록`이다.
 
-이 단계에서 최종 후보 모델 또는 앙상블을 test에 적용해 제출 파일을 생성한다.
+이 단계에서 `submission_final.csv`와 보조 후보 제출 파일을 데이콘에 제출하고, public score를 `results.md`에 기록한다.
