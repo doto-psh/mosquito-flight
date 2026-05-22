@@ -1,0 +1,2 @@
+model,improved_count,worsened_count,improved_rate,mean_improvement,median_improvement
+extratrees_residual_deeper,5636,4364,0.5636,0.0005583579042688514,0.00017411844060959077

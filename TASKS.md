@@ -12,6 +12,8 @@
 - [x] 전체 train 기준 baseline 평가
 - [x] feature table 생성
 - [x] validation strategy 생성
+- [x] first ML model 학습
+- [x] tree-based models 실험
 
 ## Task List
 
@@ -70,20 +72,20 @@ Primary metric:
 
 ### 4. First ML Model
 
-- [ ] Ridge regression baseline 학습
-- [ ] target 후보 비교
+- [x] Ridge regression baseline 학습
+- [x] target 후보 비교
   - `target_position`
   - `target - last_position`
   - `target - recent_velocity_2step_prediction`
-- [ ] CV 점수와 baseline 점수 비교
-- [ ] 예측 오차가 큰 샘플 분석
+- [x] CV 점수와 baseline 점수 비교
+- [x] 예측 오차가 큰 샘플 분석
 
 ### 5. Tree-Based Models
 
-- [ ] ExtraTrees 또는 RandomForest 실험
-- [ ] 설치 가능하면 LightGBM/XGBoost/CatBoost 실험
-- [ ] overfit 여부 확인
-- [ ] feature importance 확인
+- [x] ExtraTrees 또는 RandomForest 실험
+- [x] LightGBM/XGBoost/CatBoost는 이번 단계에서 제외 결정
+- [x] overfit 여부 확인
+- [x] feature importance 확인
 
 ### 6. Ensemble And Postprocessing
 
@@ -106,6 +108,6 @@ Expected output:
 
 ## Next Task
 
-다음 작업은 `4. First ML Model`이다.
+다음 작업은 `6. Ensemble And Postprocessing`이다.
 
-이 단계에서 Ridge regression 기반 첫 ML 모델을 학습하고, baseline보다 검증 성능이 개선되는지 확인한다.
+이 단계에서 `recent_velocity_2step`, `damped_velocity`, Ridge, ExtraTrees 예측을 조합해 평균 오차와 tail error를 함께 개선할 수 있는지 확인한다.

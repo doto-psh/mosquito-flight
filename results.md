@@ -230,6 +230,116 @@ uv run python validation_strategy.py
 - 이후 ML 모델은 random KFold 평균 성능을 기본으로 보되, quantile split의 worst fold와 hit-rate proxy도 함께 비교해야 한다.
 - 평균 오차만 개선하고 tail error나 hit-rate가 나빠지는 모델은 대회 목표와 맞지 않을 수 있다.
 
+## 2026-05-22: First ML Model
+
+### 실행
+
+```bash
+uv run python train_first_ml_model.py
+```
+
+주요 산출물:
+
+- `artifacts/models/first_ml_model/model.joblib`
+- `artifacts/models/first_ml_model/model_metadata.json`
+- `artifacts/models/first_ml_model/oof_predictions.csv`
+- `reports/first_ml_model/cv_summary.csv`
+- `reports/first_ml_model/fold_summary.csv`
+- `reports/first_ml_model/baseline_comparison.csv`
+- `reports/first_ml_model/stress_split_summary.csv`
+- `reports/first_ml_model/top_errors.csv`
+- `reports/first_ml_model/summary.md`
+
+### 결과
+
+- best target formulation: `target_residual_recent_velocity_2step`
+- best alpha: `1000.0`
+- best Ridge mean error: `0.013218 m`
+- `recent_velocity_2step` mean error: `0.012941 m`
+- `damped_velocity` mean error: `0.013866 m`
+- best Ridge hit@5cm: `0.9655`
+- recent speed stress worst fold: `4` / mean `0.020407 m`
+
+### 해석
+
+- Ridge는 평균 error 기준으로는 `recent_velocity_2step` baseline을 이기지 못했다.
+  - best Ridge mean error는 `0.013218 m`이고, `recent_velocity_2step` baseline은 `0.012941 m`이다.
+  - 즉 선형 모델이 baseline residual의 평균 오차를 안정적으로 줄이는 데는 실패했다.
+  - 현재 단계에서 Ridge를 최종 예측 모델로 쓰는 것은 적절하지 않다.
+- 다만 tail metric은 개선됐다.
+  - best Ridge p95는 `0.040005 m`로, baseline p95 `0.044800 m`보다 낮다.
+  - best Ridge p99는 `0.082917 m`로, baseline p99 `0.093991 m`보다 낮다.
+  - hit@5cm도 `0.9655`로 baseline `0.9571`보다 높다.
+  - 따라서 Ridge는 평균적으로는 약간 손해를 보지만 큰 오차를 줄이는 방향의 보정을 일부 학습했다.
+- target formulation은 residual 방식이 가장 낫다.
+  - best target은 `target_residual_recent_velocity_2step`이고 alpha는 `1000.0`이다.
+  - 이는 이전 판단처럼 baseline 예측을 중심으로 residual을 보정하는 접근이 절대좌표 직접 예측보다 더 적합하다는 신호다.
+- 속도가 빠른 구간은 여전히 어렵다.
+  - recent speed quantile의 가장 빠른 fold에서 best Ridge mean error는 `0.020407 m`이다.
+  - 같은 stress split에서 baseline도 어려웠으므로, 빠른 이동 샘플을 어떻게 처리할지가 이후 성능 개선의 핵심이다.
+- 다음 판단:
+  - Ridge는 최종 모델 후보라기보다 선형 기준선으로 기록한다.
+  - 다음 단계의 tree-based model은 residual target을 중심으로 실험하고, 평균 error가 baseline을 이기는지와 tail/hit-rate 개선을 동시에 확인해야 한다.
+  - 모델 선택 기준은 단순 mean error만이 아니라 `mean + p95/p99 + hit@5cm + recent_speed_quantile worst fold` 조합으로 본다.
+
+## 2026-05-22: Tree-Based Models
+
+### 실행
+
+```bash
+uv run python train_tree_models.py
+```
+
+주요 산출물:
+
+- `artifacts/models/tree_models/model.joblib`
+- `artifacts/models/tree_models/model_metadata.json`
+- `artifacts/models/tree_models/oof_predictions.csv`
+- `reports/tree_models/cv_summary.csv`
+- `reports/tree_models/baseline_comparison.csv`
+- `reports/tree_models/stress_split_summary.csv`
+- `reports/tree_models/feature_importance.csv`
+- `reports/tree_models/summary.md`
+
+### 결과
+
+- best tree model: `extratrees_residual_deeper`
+- best target formulation: `target_residual_recent_velocity_2step`
+- best tree mean error: `0.012382 m`
+- `recent_velocity_2step` mean error: `0.012941 m`
+- best Ridge mean error: `0.013218 m`
+- best tree p95/p99: `0.039750` / `0.082177`
+- best tree hit@5cm: `0.9654`
+- recent speed stress worst fold: `4` / mean `0.019257 m`
+- top feature importance: ax_s10, dx_s09, vx_s09, recent_accel_3d, min_cos_turn
+
+### 해석
+
+- ExtraTrees residual 모델은 평균 error 기준으로도 `recent_velocity_2step` baseline을 이겼다.
+  - best tree mean error는 `0.012382 m`이고 baseline은 `0.012941 m`이다.
+  - 절대 개선폭은 약 `0.000558 m`로 작지만, 10,000개 OOF 기준에서 baseline보다 낮은 첫 ML 모델이다.
+  - 개선 샘플 수는 5,636개, 악화 샘플 수는 4,364개로 전체의 약 56.4%에서 baseline보다 좋아졌다.
+- tail metric도 개선됐다.
+  - best tree p95는 `0.039750 m`로 baseline p95 `0.044800 m`보다 낮다.
+  - best tree p99는 `0.082177 m`로 baseline p99 `0.093991 m`보다 낮다.
+  - hit@5cm는 `0.9654`로 baseline `0.9571`보다 높다.
+  - 따라서 ExtraTrees는 평균과 tail을 동시에 개선한 현재까지 가장 좋은 단일 모델이다.
+- residual target formulation이 계속 유리하다.
+  - best tree model도 `target_residual_recent_velocity_2step`를 사용했다.
+  - `target_delta_last` 기반 ExtraTrees는 mean error `0.014173 m`로 나빠졌다.
+  - 이후 모델/앙상블도 baseline residual 보정 중심으로 설계하는 것이 맞다.
+- 빠른 속도 구간은 여전히 가장 어렵지만 개선됐다.
+  - recent speed quantile fold 4에서 best tree mean error는 `0.019257 m`이다.
+  - baseline의 같은 stress split worst mean은 `0.019210 m`였으므로, 평균 기준으로는 거의 비슷하거나 약간 나쁘다.
+  - 즉 전체 성능은 개선됐지만 빠른 속도 최상위 구간은 아직 별도 보정 여지가 있다.
+- feature importance는 최근 가속도/최근 이동량/방향 변화가 중요하다는 신호를 준다.
+  - 상위 feature는 `ax_s10`, `dx_s09`, `vx_s09`, `recent_accel_3d`, `min_cos_turn`이다.
+  - 단순 가속도 외삽은 성능이 나빴지만, 가속도 관련 feature 자체는 residual 보정에 유용하다.
+- 다음 판단:
+  - `extratrees_residual_deeper`는 현재까지 최우선 모델 후보로 유지한다.
+  - 다음 Ensemble/Postprocessing 단계에서는 `recent_velocity_2step`, `damped_velocity`, Ridge, ExtraTrees를 조합해 평균 개선과 tail 개선을 동시에 노린다.
+  - 특히 빠른 속도 구간에서는 baseline과 tree의 선택적 blending 또는 속도 기반 후처리를 검토한다.
+
 ## Results Logging Rule
 
 - 각 task 스크립트를 실행한 뒤 `results.md`에 다음 내용을 반드시 누적한다.

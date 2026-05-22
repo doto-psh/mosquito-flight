@@ -124,7 +124,7 @@ def table_markdown(df: pd.DataFrame, include_index: bool = True) -> str:
     headers = list(values.columns)
     rows = values.values.tolist()
     widths = [
-        max(len(str(header)), *(len(row[i]) for row in rows)) if rows else len(str(header))
+        max(len(str(header)), *(len(str(row[i])) for row in rows)) if rows else len(str(header))
         for i, header in enumerate(headers)
     ]
 
