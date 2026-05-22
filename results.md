@@ -56,10 +56,25 @@ uv run python eda_report.py
 ### 해석
 
 - 데이터 구조는 대회 설명과 일치한다.
-- test의 좌표/속도 분포는 train과 큰 틀에서 유사하지만, 일부 평균과 분위수 차이는 있다.
-- 단순히 마지막 좌표를 쓰면 평균 오차가 약 5cm로 크다.
-- 최근 40ms 이동량을 2 step 외삽하는 `recent_velocity_2step`이 강한 baseline이다.
-- 가속도 보정은 평균적으로 오히려 악화된다. 짧은 구간의 가속도 추정이 노이즈를 증폭할 가능성이 있다.
+  - train/test 모두 10,000개 샘플이고, 각 샘플은 11개 timestep으로 구성된다.
+  - 시간축과 컬럼 구조가 안정적이므로, 이후 단계에서는 별도 보정 없이 파일별 궤적을 고정 길이 배열로 변환해도 된다.
+  - 결측치와 중복 timestep이 발견되지 않아 초기 전처리 비용은 낮다.
+- train/test 분포는 큰 틀에서 유사하지만 완전히 같지는 않다.
+  - 좌표 평균과 속도 평균은 비슷한 수준이다.
+  - 다만 일부 좌표 분위수 차이가 있으므로, 모델이 특정 절대 위치를 외우는 방식은 위험하다.
+  - 대회 설명처럼 train/test 환경이 다를 수 있으므로, 절대 좌표보다 상대 이동량, 속도, 방향 변화 같은 운동 패턴 feature가 중요하다.
+- 마지막 좌표만 사용하는 방식은 충분하지 않다.
+  - `last_position` 평균 error는 약 `0.050024 m`로, 마지막 관측 이후 80ms 동안 평균 약 5cm 이동한다는 뜻이다.
+  - 따라서 예측 문제의 핵심은 현재 위치 추정이 아니라 짧은 미래 이동량 보정이다.
+- 최근 속도 기반 외삽이 매우 강하다.
+  - `recent_velocity_2step` 평균 error는 `0.013124 m`로, `last_position` 대비 큰 폭으로 개선된다.
+  - 입력 timestep 간격이 40ms이고 target이 +80ms이므로, 최근 displacement를 2번 더하는 물리적 가정이 데이터와 잘 맞는다.
+- 단순 가속도 보정은 조심해야 한다.
+  - `recent_accel_2step`은 평균과 tail error 모두 `recent_velocity_2step`보다 나쁘다.
+  - 11개 관측점의 짧은 시계열에서 가속도를 단순 차분으로 추정하면 관측 노이즈까지 증폭할 가능성이 높다.
+- 다음 판단:
+  - 전체 train 기준으로 baseline을 다시 평가해 랜덤 샘플 결과가 우연이 아닌지 확인해야 한다.
+  - 이후 feature는 절대 좌표만이 아니라 최근 속도, 상대좌표, 방향 변화, baseline residual을 중심으로 설계한다.
 
 ## 2026-05-22: Full Baseline Evaluation
 
@@ -102,13 +117,90 @@ uv run python baseline_eval.py
 ### 해석
 
 - 전체 train에서도 `recent_velocity_2step`이 평균 오차 기준 최고 baseline이다.
-- 랜덤 샘플 EDA 결과와 전체 평가 결과가 일관된다.
+  - 랜덤 샘플 EDA의 결론이 전체 10,000개 평가에서도 유지된다.
+  - 평균 error `0.012941 m`, median error `0.008325 m`이므로 일반적인 샘플에서는 최근 속도 외삽만으로도 상당히 정밀하다.
+  - 이후 모델은 이 기준을 넘지 못하면 실전 가치가 낮다.
 - `recent_velocity_2step`은 `last_position` 대비 평균 오차를 약 74.6% 줄인다.
-- `damped_velocity`는 평균 오차는 `recent_velocity_2step`보다 약간 크지만, 95%, 99%, max error는 더 낮다.
-- 따라서 이후 모델링에서는 평균 성능만 보면 `recent_velocity_2step`을 기준점으로 삼고, 큰 오차 억제 관점에서는 `damped_velocity`도 비교 대상으로 유지할 가치가 있다.
-- `recent_accel_2step`은 최대 오차가 가장 커서, 단순 가속도 외삽은 노이즈에 취약해 보인다.
+  - `last_position` 평균 error: `0.051046 m`
+  - `recent_velocity_2step` 평균 error: `0.012941 m`
+  - 이는 이 문제가 정적 위치 예측보다 운동량 외삽 문제에 가깝다는 것을 확인해준다.
+- `damped_velocity`는 평균과 tail error의 trade-off를 보여준다.
+  - 평균 error는 `0.013866 m`로 `recent_velocity_2step`보다 약간 나쁘다.
+  - 하지만 95%, 99%, max error는 각각 `0.043166`, `0.088552`, `0.169277`로 더 낮다.
+  - 대회 평가가 명중률 중심이라면, 특정 반경 밖으로 크게 벗어나는 샘플을 줄이는 것이 평균 error 개선보다 더 중요할 수 있다.
+  - 따라서 이후 검증 리포트에서는 mean뿐 아니라 95%, 99%, max 또는 hit-rate proxy를 함께 봐야 한다.
+- 최근 여러 step 평균 속도는 안정화 효과가 있지만 평균 성능은 떨어진다.
+  - `recent_2step_mean_velocity`, `recent_3step_mean_velocity`는 `recent_velocity_2step`보다 평균 error가 크다.
+  - 가장 최근 40ms 이동량이 +80ms 예측에 가장 강한 신호로 보인다.
+  - 다만 노이즈가 큰 샘플에서는 damped 또는 평균 속도가 유리할 수 있으므로, feature로는 포함할 가치가 있다.
+- 단순 가속도 외삽은 현재 형태로는 부적합하다.
+  - `recent_accel_2step`은 평균 error가 `0.020174 m`, max error가 `0.290841 m`로 가장 위험한 축에 속한다.
+  - 가속도 자체를 버리기보다는, 모델 feature로 제공하고 학습 모델이 사용할지 판단하게 하는 편이 낫다.
+- 다음 판단:
+  - Feature Table Generation에서는 `recent_velocity_2step`을 메인 baseline으로 포함한다.
+  - `damped_velocity`도 tail error 개선 후보로 feature와 residual target에 포함한다.
+  - 첫 ML 모델은 절대 target보다 `target - recent_velocity_2step_pred` residual을 예측하는 방식으로 시작하는 것이 합리적이다.
 
 ## Current Decision
 
 - 다음 단계인 Feature Table Generation에서는 `recent_velocity_2step`과 `damped_velocity` 예측값 및 잔차를 feature/target 설계에 포함한다.
 - 첫 ML 모델의 최소 목표는 전체 train 기준 `recent_velocity_2step`의 평균 3D error `0.012941 m`를 검증 환경에서 안정적으로 개선하는 것이다.
+
+## 2026-05-22: Feature Table Generation
+
+### 실행
+
+```bash
+uv run python generate_features.py
+```
+
+주요 산출물:
+
+- `artifacts/features/train_features.csv`
+- `artifacts/features/test_features.csv`
+- `artifacts/features/train_features.parquet`
+- `artifacts/features/test_features.parquet`
+- `reports/features/summary.md`
+- `reports/features/feature_summary.csv`
+
+### 결과
+
+- train feature table: 10000 rows x 234 columns
+- test feature table: 10000 rows x 219 columns
+- train/test 공통 feature 컬럼 일치
+- train에만 target/residual 컬럼 포함
+- NaN/inf 검증 통과
+- `recent_velocity_2step` 재현 평균 3D error: 0.012941 m
+
+### 해석
+
+- feature table 생성은 정상적으로 완료됐다.
+  - train/test 모두 10,000개 row로 원본 샘플 수와 일치한다.
+  - train/test 공통 feature 컬럼이 일치하므로, 같은 모델 입력 파이프라인을 학습과 추론에 그대로 적용할 수 있다.
+  - train에는 target/residual 컬럼이 있고 test에는 없으므로, 학습 전용 컬럼과 추론 입력 컬럼이 분리되어 있다.
+- baseline 재현이 성공했다.
+  - feature table의 `recent_velocity_2step_pred_*` 컬럼으로 다시 계산한 평균 3D error가 `0.012941 m`이다.
+  - 이는 Full Baseline Evaluation의 `recent_velocity_2step` 결과와 일치한다.
+  - 따라서 feature 생성 과정에서 시간축 순서, 좌표 순서, 마지막 관측점, +80ms target 해석이 틀어지지 않았다고 볼 수 있다.
+- 현재 feature 설계는 다음 모델링 단계에 적합하다.
+  - 원본 좌표, 마지막 좌표 기준 상대좌표, step displacement, 속도, 가속도, 방향 변화, baseline 예측값이 모두 포함되어 있다.
+  - 단순히 target 좌표를 직접 예측하는 방식보다 `target_residual_recent_velocity_2step_*`를 예측하는 residual modeling을 우선 시도하는 것이 합리적이다.
+  - 이유는 `recent_velocity_2step`이 이미 평균 1.3cm 수준의 강한 baseline이므로, 모델이 전체 위치를 새로 학습하기보다 baseline이 놓치는 작은 오차를 보정하는 편이 더 안정적일 가능성이 높기 때문이다.
+- 과적합 위험은 있다.
+  - train은 10,000개 샘플인데 feature는 219개 공통 입력 컬럼이다.
+  - 샘플 수 대비 feature 수가 아주 크지는 않지만, 비선형 모델이나 트리 기반 모델에서는 random split 점수만 보고 판단하면 과적합을 놓칠 수 있다.
+  - 따라서 다음 단계에서는 모델을 바로 학습하기보다 validation strategy를 먼저 만들어야 한다.
+- 앞으로의 판단 기준:
+  - 평균 3D error 기준으로는 `recent_velocity_2step`의 `0.012941 m`가 최소 기준점이다.
+  - 다만 `damped_velocity`가 평균은 조금 나쁘지만 95%, 99%, max error는 더 낮았으므로, 평균 오차뿐 아니라 tail error도 함께 봐야 한다.
+  - 대회 평가가 명중률 중심이라면 평균 오차를 아주 조금 줄이는 모델보다 큰 오차를 줄이는 모델이 더 유리할 수도 있다.
+- 다음 단계에서는 target 컬럼을 제외한 공통 feature로 검증 전략을 만들고, baseline과 이후 ML 모델을 같은 split과 같은 지표로 비교해야 한다.
+
+## Results Logging Rule
+
+- 각 task 스크립트를 실행한 뒤 `results.md`에 다음 내용을 반드시 누적한다.
+  - 실행 명령
+  - 생성된 산출물
+  - 주요 수치 결과
+  - 결과에 대한 해석
+  - 다음 단계에서 사용할 판단 기준 또는 결정

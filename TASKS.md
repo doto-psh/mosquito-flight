@@ -10,6 +10,7 @@
 - [x] 랜덤 샘플 기반 EDA 스크립트 작성
 - [x] 판단용 EDA 리포트 생성 스크립트 작성
 - [x] 전체 train 기준 baseline 평가
+- [x] feature table 생성
 
 ## Task List
 
@@ -40,18 +41,20 @@ Expected output:
 
 ### 2. Feature Table Generation
 
-- [ ] train/test CSV를 샘플당 1-row feature table로 변환
-- [ ] 원본 11개 좌표 feature 추가
-- [ ] 마지막 좌표 기준 상대좌표 feature 추가
-- [ ] 속도, 가속도, 이동거리 feature 추가
-- [ ] 방향 변화량 feature 추가
-- [ ] train target을 `target - last_position` 형태로 추가
-- [ ] feature table 저장
+- [x] train/test CSV를 샘플당 1-row feature table로 변환
+- [x] 원본 11개 좌표 feature 추가
+- [x] 마지막 좌표 기준 상대좌표 feature 추가
+- [x] 속도, 가속도, 이동거리 feature 추가
+- [x] 방향 변화량 feature 추가
+- [x] train target을 `target - last_position` 형태로 추가
+- [x] feature table 저장
 
 Expected output:
 
 - `artifacts/features/train_features.csv`
 - `artifacts/features/test_features.csv`
+- `artifacts/features/train_features.parquet`
+- `artifacts/features/test_features.parquet`
 
 ### 3. Validation Strategy
 
@@ -102,6 +105,6 @@ Expected output:
 
 ## Next Task
 
-다음 작업은 `2. Feature Table Generation`이다.
+다음 작업은 `3. Validation Strategy`이다.
 
-이 단계에서 train/test CSV를 모델 학습과 제출 예측에 공통으로 사용할 수 있는 샘플당 1-row feature table로 변환한다.
+이 단계에서 baseline과 이후 ML 모델을 비교할 수 있는 검증 전략을 만든다.
