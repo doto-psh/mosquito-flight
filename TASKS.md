@@ -19,6 +19,7 @@
 - [x] public leaderboard score 기록: `submission_final.csv` = `0.625`
 - [x] R-Hit@1cm 개선 원인 분석
 - [x] Hit@1cm-oriented ensemble search
+- [x] Hit@1cm-focused model training
 
 ## Immediate Improvement Priorities
 
@@ -147,9 +148,9 @@ Expected output:
 
 ## Next Task
 
-다음 작업은 `10. Hit@1cm-Focused Model Training`이다.
+다음 작업은 `11. Hit@1cm Submission Candidates`다.
 
-이 단계에서 ensemble으로 해결되지 않는 miss를 줄이기 위해 ExtraTrees/RandomForest 계열 모델 자체를 `R-Hit@1cm` 기준으로 재탐색한다.
+이 단계에서 9번 speed-bin ensemble과 10번 hit-focused tree 모델을 모두 test에 적용해 제출 후보 파일을 만든다.
 
 ## Improvement Tasks For R-Hit@1cm
 
@@ -260,30 +261,30 @@ Expected output:
 
 ### 10. Hit@1cm-Focused Model Training
 
-- [ ] residual 회귀 target 유지
+- [x] residual 회귀 target 유지
   - 기본 target: `target_residual_recent_velocity_2step`
   - 보조 비교: `target_delta_last`, `target_position`
-- [ ] 모델 선택 기준을 hit@1cm로 변경
+- [x] 모델 선택 기준을 hit@1cm로 변경
   - primary: OOF `hit_rate_0.01m`
   - secondary: fast-speed fold hit@1cm, mean error, p95, p99
-- [ ] ExtraTrees config 재탐색
+- [x] ExtraTrees config 재탐색
   - `n_estimators`
   - `max_depth`
   - `min_samples_leaf`
   - `max_features`
   - bootstrap 여부
-- [ ] RandomForest config 재탐색
+- [x] RandomForest config 재탐색
   - 더 강한 averaging이 1cm hit에 유리한지 확인
   - ExtraTrees보다 덜 흔들리는지 비교
-- [ ] residual smoothing 실험
+- [x] residual smoothing 실험
   - 예측 residual scale shrink
   - 축별 shrink
   - speed quantile별 residual shrink
-- [ ] stress split별 결과 기록
+- [x] stress split별 결과 기록
   - random fold
   - recent speed quantile fold
   - last position quantile fold
-- [ ] 모델별 top feature importance 재확인
+- [x] 모델별 top feature importance 재확인
   - hit@1cm 개선 모델이 어떤 feature를 더 쓰는지 확인
 
 Candidate configs:
@@ -300,6 +301,8 @@ Expected output:
 - `reports/rhit_tree_models/stress_split_summary.csv`
 - `reports/rhit_tree_models/residual_shrink_summary.csv`
 - `reports/rhit_tree_models/feature_importance.csv`
+- `reports/rhit_tree_models/benchmark_summary.csv`
+- `artifacts/models/rhit_tree_models/oof_predictions.csv`
 - `artifacts/models/rhit_tree_models/model.joblib`
 - `artifacts/models/rhit_tree_models/model_metadata.json`
 

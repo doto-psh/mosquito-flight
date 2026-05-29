@@ -565,3 +565,40 @@ uv run python rhit_ensemble_search.py
 - source oracle 상한은 현재 예측 후보 조합만으로도 더 높은 hit 가능성이 있음을 보여주지만, label 기반 선택이므로 제출 후보로 쓰지 않는다.
 - best rule은 metadata로 저장했으므로 다음 submission 단계에서 test feature와 source prediction을 사용해 재현할 수 있다.
 - 다음 단계는 `10. Hit@1cm-Focused Model Training`이며, ensemble으로 해결되지 않는 miss를 줄이기 위해 모델 자체를 hit 기준으로 재탐색한다.
+
+## 2026-05-29: Hit@1cm-Focused Model Training
+
+### 실행
+
+```bash
+uv run python train_rhit_tree_models.py
+```
+
+주요 산출물:
+
+- `reports/rhit_tree_models/cv_summary.csv`
+- `reports/rhit_tree_models/hit_summary.csv`
+- `reports/rhit_tree_models/stress_split_summary.csv`
+- `reports/rhit_tree_models/residual_shrink_summary.csv`
+- `reports/rhit_tree_models/feature_importance.csv`
+- `artifacts/models/rhit_tree_models/model.joblib`
+- `artifacts/models/rhit_tree_models/model_metadata.json`
+- `artifacts/models/rhit_tree_models/oof_predictions.csv`
+
+### 결과
+
+- best candidate: `extratrees_residual_none_leaf3_speed_bin_shrink` / `speed_bin_shrink`
+- best hit@1cm: `0.6127`
+- best mean error: `0.012214 m`
+- best raw model: `extratrees_residual_none_leaf3` / hit `0.6031`
+- 9번 best ensemble hit@1cm: `0.6109`
+- best - 9번 ensemble: `+0.0018`
+- best fast speed fold hit@1cm: `0.3885`
+
+### 해석
+
+- 이번 단계는 모델 자체를 `R-Hit@1cm` 기준으로 다시 선택했다.
+- raw 모델과 residual shrink 후보를 분리해 봤기 때문에, 단일 모델 개선과 후처리 개선을 구분할 수 있다.
+- best 후보는 9번 ensemble보다 OOF hit@1cm가 `+0.0018` 높으므로, 11번 submission 후보에서 `submission_rhit_tree_best.csv`로 생성할 가치가 있다.
+- 다만 fast speed fold hit@1cm는 `0.3885`로 9번 speed-bin ensemble의 fast bin `0.4020`보다 낮다.
+- 따라서 제출 후보는 `rhit_tree_best` 단독뿐 아니라 9번 `speed_bin_best_tree_baseline_blend`도 함께 유지해야 한다.
