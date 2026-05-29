@@ -21,6 +21,7 @@
 - [x] Hit@1cm-oriented ensemble search
 - [x] Hit@1cm-focused model training
 - [x] Hit@1cm submission candidates 생성
+- [x] R-Hit@1cm 후보 제출 및 검증: `submission_rhit_best.csv` = `0.6302` (현재 best), `submission_rhit_speed_aware.csv` = `0.6278`
 
 ## Immediate Improvement Priorities
 
@@ -345,29 +346,25 @@ Expected output:
 
 ### 12. Leaderboard Feedback Loop
 
-- [ ] 각 제출 파일과 public score 매핑표 작성
+- [x] 각 제출 파일과 public score 매핑표 작성 → `reports/leaderboard/submission_scores.csv`
   - submission file
   - model/rule name
   - OOF hit@1cm
   - OOF mean error
   - public score
   - submission date
-- [ ] OOF hit@1cm와 public score의 상관 확인
-- [ ] public score가 OOF와 다르게 움직이는 후보 분석
-  - OOF보다 public이 높은 후보
-  - OOF보다 public이 낮은 후보
-  - public에서 유리한 rule 패턴
-- [ ] 제출 횟수 관리
-  - 하루 제출 제한이 있다면 후보 우선순위 지정
-  - mean best와 hit best를 동시에 제출하지 못하는 경우 hit best 우선
-- [ ] 최종 후보 선정 기준 업데이트
-  - public score
-  - OOF hit@1cm
-  - fast-speed robustness
-  - private shake-up risk
+- [x] OOF hit@1cm와 public score의 상관 확인 (gain 전이율: speed_aware 47%, best 68%)
+- [x] public score가 OOF와 다르게 움직이는 후보 분석
+  - public이 OOF보다 일관되게 +0.017~0.020 높음 (public subset이 더 쉬움)
+  - OOF 개선폭의 30~50%가 public에서 증발 (선택 과적합 부분 확인)
+  - 선택 자유도가 낮은 후보(예측 신규 생성)가 더 잘 전이됨
+- [x] 최종 후보 선정 기준 업데이트
+  - public score 우선, 신규 후보는 OOF Δ를 0.5배 할인해 기대 public 추정
+  - source oracle 상한 0.6816 → 미세 튜닝 소진, 새 feature/base model 필요
+- [ ] 제출 횟수 관리 (남은 작업: 일일 제출 제한 확인 및 차기 후보 우선순위)
 
 Expected output:
 
-- `reports/leaderboard/submission_scores.csv`
-- `reports/leaderboard/score_analysis.md`
-- `results.md` public/private tracking section
+- [x] `reports/leaderboard/submission_scores.csv`
+- [x] `reports/leaderboard/score_analysis.md`
+- [x] `results.md` public/private tracking section

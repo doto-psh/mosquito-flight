@@ -645,3 +645,41 @@ uv run python make_rhit_submissions.py
 | 2                | 2218  |
 | 3                | 1854  |
 | 4                | 1633  |
+
+## 2026-05-29: Leaderboard Feedback (Task 12)
+
+### 실행
+
+- 신규 후보 2개를 public 리더보드에 제출하고 점수를 기록했다.
+- 산출물: `reports/leaderboard/submission_scores.csv`, `reports/leaderboard/score_analysis.md`
+
+주요 산출물:
+
+- `reports/leaderboard/submission_scores.csv`
+- `reports/leaderboard/score_analysis.md`
+
+### 결과
+
+| submission | task | OOF hit@1cm | public | OOF Δ | public Δ | 전이율 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `submission_final.csv` (fast_shrink) | 7 | 0.6050 | 0.6250 | — | — | — |
+| `submission_rhit_speed_aware.csv` | 9 | 0.6109 | 0.6278 | +0.0059 | +0.0028 | 47% |
+| `submission_rhit_best.csv` | 10 | 0.6127 | 0.6302 | +0.0077 | +0.0052 | 68% |
+
+- 새 public best: `submission_rhit_best.csv` = `0.6302` (기존 `0.6250` 대비 +0.0052).
+- 두 신규 후보 모두 기존 public 0.6250을 넘겼고, OOF 순위가 public에서도 유지됐다.
+
+### 해석 (과적합 가설 검증)
+
+- 과적합 가설은 **부분적으로 확인**됐다. OOF 개선폭의 약 30~50%가 public에서 증발했다.
+  - speed_aware 전이율 47%, best 전이율 68%.
+  - 원인은 speed-bin weight/shrink를 보고용 OOF와 같은 데이터에서 hit@1cm 최대로 선택한 선택 과적합이다.
+- 그러나 **순수 과적합은 아니다.** 두 후보 모두 구버전을 넘겼고 OOF↔public 순위가 일치했다. 재설계는 실제 일반화 이득을 만들었다.
+- "예측을 새로 만든" best(Task 10, 전이율 68%)가 "기존 예측을 고른" speed_aware(Task 9, 전이율 47%)보다 잘 전이됐다. 선택 자유도가 높을수록 과적합이 크다.
+- public이 OOF보다 일관되게 +0.017~0.020 높으므로, OOF 절대값이 아니라 OOF Δ를 약 0.5배 할인해 상대 비교 용도로만 사용한다.
+
+### 다음 판단
+
+- 미세 후보 차이는 노이즈 영역(~0.002)이므로, 기존 5개 소스의 선택/앙상블 미세 튜닝은 사실상 소진됐다 (source oracle 상한 0.6816).
+- `0.65+` 돌파는 새 feature 또는 더 강한 base 모델, 특히 fast-speed 구간(hit@1cm ≈ 0.39)을 직접 겨냥한 개선에서 와야 한다.
+- 신규 후보 제출 시 OOF Δ를 0.5배 할인해 기대 public을 추정한 뒤 우선순위를 정한다.

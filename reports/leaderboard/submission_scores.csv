@@ -1,0 +1,4 @@
+submission_file,model_or_rule,task,oof_hit_rate_0.01m,oof_mean_error,public_score,oof_delta_vs_baseline,public_delta_vs_baseline,gain_transfer_ratio,submission_date
+submission_final.csv,fast_shrink_tree_vs_baseline_0.5,7,0.6050,0.012285,0.6250,,,,2026-05-22
+submission_rhit_speed_aware.csv,speed_bin_best_tree_baseline_blend,9,0.6109,0.012281,0.6278,0.0059,0.0028,0.475,2026-05-29
+submission_rhit_best.csv,extratrees_residual_none_leaf3_speed_bin_shrink,10,0.6127,0.012214,0.6302,0.0077,0.0052,0.675,2026-05-29
