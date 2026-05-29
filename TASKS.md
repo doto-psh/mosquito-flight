@@ -20,6 +20,7 @@
 - [x] R-Hit@1cm 개선 원인 분석
 - [x] Hit@1cm-oriented ensemble search
 - [x] Hit@1cm-focused model training
+- [x] Hit@1cm submission candidates 생성
 
 ## Immediate Improvement Priorities
 
@@ -148,9 +149,9 @@ Expected output:
 
 ## Next Task
 
-다음 작업은 `11. Hit@1cm Submission Candidates`다.
+다음 작업은 `12. Leaderboard Feedback Loop`다.
 
-이 단계에서 9번 speed-bin ensemble과 10번 hit-focused tree 모델을 모두 test에 적용해 제출 후보 파일을 만든다.
+이 단계에서 제출 파일별 public score를 기록하고, OOF hit@1cm와 public score의 관계를 추적한다.
 
 ## Improvement Tasks For R-Hit@1cm
 
@@ -308,13 +309,13 @@ Expected output:
 
 ### 11. Hit@1cm Submission Candidates
 
-- [ ] `data/sample_submission.csv`를 template으로 복사해 제출 파일 생성
-- [ ] hit@1cm OOF 최고 후보로 submission 생성
-- [ ] mean error 최고 후보와 hit@1cm 최고 후보를 별도 생성
-- [ ] speed-aware 최고 후보를 별도 생성
-- [ ] ExtraTrees 단일 모델 후보 유지
-- [ ] baseline 후보도 control submission으로 유지
-- [ ] 모든 제출 파일 검증
+- [x] `data/sample_submission.csv`를 template으로 복사해 제출 파일 생성
+- [x] hit@1cm OOF 최고 후보로 submission 생성
+- [x] mean error 최고 후보와 hit@1cm 최고 후보를 별도 생성
+- [x] speed-aware 최고 후보를 별도 생성
+- [x] ExtraTrees 단일 모델 후보 유지
+- [x] baseline 후보도 control submission으로 유지
+- [x] 모든 제출 파일 검증
   - row count 10,000
   - columns `id,x,y,z`
   - sample submission과 ID 순서 동일
@@ -325,16 +326,21 @@ Expected output:
 Submission candidates:
 
 - `submission_rhit_best.csv`
+- `submission_rhit_tree_best.csv`
 - `submission_rhit_speed_aware.csv`
-- `submission_rhit_disagreement_aware.csv`
 - `submission_extratrees_residual_deeper.csv`
 - `submission_recent_velocity_2step.csv`
 
 Expected output:
 
 - `submissions/submission_rhit_best.csv`
+- `submissions/submission_rhit_tree_best.csv`
 - `submissions/submission_rhit_speed_aware.csv`
-- `submissions/submission_rhit_disagreement_aware.csv`
+- `submissions/submission_extratrees_residual_deeper.csv`
+- `submissions/submission_recent_velocity_2step.csv`
+- `reports/submission_rhit/submission_summary.csv`
+- `reports/submission_rhit/prediction_shift_summary.csv`
+- `reports/submission_rhit/speed_bin_summary.csv`
 - `reports/submission_rhit/summary.md`
 
 ### 12. Leaderboard Feedback Loop

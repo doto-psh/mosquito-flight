@@ -602,3 +602,46 @@ uv run python train_rhit_tree_models.py
 - best 후보는 9번 ensemble보다 OOF hit@1cm가 `+0.0018` 높으므로, 11번 submission 후보에서 `submission_rhit_tree_best.csv`로 생성할 가치가 있다.
 - 다만 fast speed fold hit@1cm는 `0.3885`로 9번 speed-bin ensemble의 fast bin `0.4020`보다 낮다.
 - 따라서 제출 후보는 `rhit_tree_best` 단독뿐 아니라 9번 `speed_bin_best_tree_baseline_blend`도 함께 유지해야 한다.
+
+## 2026-05-29: Hit@1cm Submission Candidates
+
+### 실행
+
+```bash
+uv run python make_rhit_submissions.py
+```
+
+주요 산출물:
+
+- `submissions/submission_rhit_best.csv`
+- `submissions/submission_rhit_tree_best.csv`
+- `submissions/submission_rhit_speed_aware.csv`
+- `submissions/submission_extratrees_residual_deeper.csv`
+- `submissions/submission_recent_velocity_2step.csv`
+- `reports/submission_rhit/submission_summary.csv`
+- `reports/submission_rhit/prediction_shift_summary.csv`
+- `reports/submission_rhit/speed_bin_summary.csv`
+- `reports/submission_rhit/summary.md`
+
+### 결과
+
+- OOF 기준 1순위 제출 파일: `submission_rhit_best.csv`
+- 1순위 OOF hit@1cm: `0.6127`
+- speed-aware 후보: `submission_rhit_speed_aware.csv` / OOF `0.6109`
+- 모든 제출 파일은 `data/sample_submission.csv`와 동일한 `id` 순서 및 `id,x,y,z` 컬럼을 유지한다.
+
+### 해석
+
+- `submission_rhit_best.csv`는 10번 best tree speed-bin shrink 후보이므로 OOF 기준 최우선 제출 대상이다.
+- `submission_rhit_speed_aware.csv`는 9번 best speed-bin ensemble 후보이고, fast speed bin 성능이 상대적으로 좋아 보조 제출 후보로 유지한다.
+- 다음 단계는 실제 public score를 `reports/leaderboard/submission_scores.csv`와 `results.md`에 누적하는 것이다.
+
+### Test Speed Bin Counts
+
+| recent_speed_bin | count |
+| ---------------- | ----- |
+| 0                | 2089  |
+| 1                | 2206  |
+| 2                | 2218  |
+| 3                | 1854  |
+| 4                | 1633  |
