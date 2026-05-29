@@ -18,6 +18,7 @@
 - [x] submission pipeline 생성
 - [x] public leaderboard score 기록: `submission_final.csv` = `0.625`
 - [x] R-Hit@1cm 개선 원인 분석
+- [x] Hit@1cm-oriented ensemble search
 
 ## Immediate Improvement Priorities
 
@@ -146,9 +147,9 @@ Expected output:
 
 ## Next Task
 
-다음 작업은 `9. Hit@1cm-Oriented Ensemble Search`다.
+다음 작업은 `10. Hit@1cm-Focused Model Training`이다.
 
-이 단계에서 기존 ensemble grid를 평균 error 기준이 아니라 `R-Hit@1cm` 기준으로 재탐색하고, speed-aware/disagreement-aware/boundary-aware 후처리 후보를 만든다.
+이 단계에서 ensemble으로 해결되지 않는 miss를 줄이기 위해 ExtraTrees/RandomForest 계열 모델 자체를 `R-Hit@1cm` 기준으로 재탐색한다.
 
 ## Improvement Tasks For R-Hit@1cm
 
@@ -205,26 +206,26 @@ Expected output:
 
 ### 9. Hit@1cm-Oriented Ensemble Search
 
-- [ ] 기존 ensemble grid 결과를 `hit_rate_0.01m` 기준으로 재평가
+- [x] 기존 ensemble grid 결과를 `hit_rate_0.01m` 기준으로 재평가
   - 기존 mean best가 hit best인지 확인
   - 기존 hit best가 public 후보로 더 적합한지 판단
-- [ ] 고정 weight blend 탐색
+- [x] 고정 weight blend 탐색
   - `tree` vs `recent_velocity_2step`
   - `tree` vs `damped_velocity`
   - `tree` vs `Ridge`
   - weight 범위: `0.0`부터 `1.0`까지 촘촘하게 탐색
-- [ ] speed-aware blend 탐색
+- [x] speed-aware blend 탐색
   - speed quantile 0~4별 최적 weight 탐색
   - 빠른 속도 구간만 shrink하는 기존 rule을 hit@1cm 기준으로 재탐색
   - quantile별 best model selection rule도 함께 비교
-- [ ] disagreement-aware selection 탐색
+- [x] disagreement-aware selection 탐색
   - tree와 baseline 예측 거리 차이를 confidence proxy로 사용
   - prediction disagreement가 작은 샘플은 tree 사용
   - disagreement가 큰 샘플은 baseline/damped/shrink 중 선택
-- [ ] boundary-aware postprocessing 탐색
+- [x] boundary-aware postprocessing 탐색
   - OOF에서 near-miss를 near-hit로 바꾸는 후보를 우선
   - hit를 miss로 바꾸는 비용도 함께 기록
-- [ ] best 후보를 목적별로 분리 저장
+- [x] best 후보를 목적별로 분리 저장
   - best hit@1cm
   - best mean error
   - best p95/p99
@@ -250,7 +251,10 @@ Expected output:
 - `reports/rhit_ensemble/hit_grid_results.csv`
 - `reports/rhit_ensemble/best_hit_summary.csv`
 - `reports/rhit_ensemble/speed_aware_grid_results.csv`
+- `reports/rhit_ensemble/speed_bin_selection_details.csv`
 - `reports/rhit_ensemble/disagreement_rule_results.csv`
+- `reports/rhit_ensemble/boundary_rule_results.csv`
+- `reports/rhit_ensemble/oracle_diagnostics.csv`
 - `artifacts/models/rhit_ensemble/ensemble_metadata.json`
 - `artifacts/models/rhit_ensemble/oof_predictions.csv`
 

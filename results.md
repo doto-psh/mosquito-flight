@@ -528,3 +528,40 @@ uv run python rhit_analysis.py
 
 - 다음 작업은 `9. Hit@1cm-Oriented Ensemble Search`다.
 - 기존 ensemble grid를 mean error가 아니라 hit@1cm 기준으로 재정렬하고, speed-aware/disagreement-aware/boundary-aware rule을 추가 탐색한다.
+
+## 2026-05-29: Hit@1cm-Oriented Ensemble Search
+
+### 실행
+
+```bash
+uv run python rhit_ensemble_search.py
+```
+
+주요 산출물:
+
+- `reports/rhit_ensemble/hit_grid_results.csv`
+- `reports/rhit_ensemble/best_hit_summary.csv`
+- `reports/rhit_ensemble/speed_aware_grid_results.csv`
+- `reports/rhit_ensemble/disagreement_rule_results.csv`
+- `reports/rhit_ensemble/boundary_rule_results.csv`
+- `reports/rhit_ensemble/oracle_diagnostics.csv`
+- `artifacts/models/rhit_ensemble/oof_predictions.csv`
+- `artifacts/models/rhit_ensemble/ensemble_metadata.json`
+- `reports/rhit_ensemble/summary.md`
+
+### 결과
+
+- best hit@1cm model: `speed_bin_best_tree_baseline_blend` / `0.6109`
+- current ensemble hit@1cm: `0.6050`
+- best 대비 current improvement: `+0.0059`
+- best mean error: `0.012281 m`
+- fast-speed best model: `fixed_tree_0.33_baseline_recent_velocity_2step_0.67` / overall hit `0.5979`
+- boundary best net gain candidate: `speed_bin_best_tree_baseline_blend` / net `62`
+- source oracle hit@1cm upper bound: `0.6816`
+
+### 해석
+
+- 이번 단계부터 후보 선택 기준은 `mean_error`가 아니라 `hit_rate_0.01m`이다.
+- source oracle 상한은 현재 예측 후보 조합만으로도 더 높은 hit 가능성이 있음을 보여주지만, label 기반 선택이므로 제출 후보로 쓰지 않는다.
+- best rule은 metadata로 저장했으므로 다음 submission 단계에서 test feature와 source prediction을 사용해 재현할 수 있다.
+- 다음 단계는 `10. Hit@1cm-Focused Model Training`이며, ensemble으로 해결되지 않는 miss를 줄이기 위해 모델 자체를 hit 기준으로 재탐색한다.
