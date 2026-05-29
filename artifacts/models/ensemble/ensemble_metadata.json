@@ -1,9 +1,0 @@
-{
-  "model": "fast_shrink_tree_vs_baseline_0.5",
-  "category": "fast_residual_shrink",
-  "detail": "tree_weight=0.50",
-  "mean_error": 0.012285363336182478,
-  "p95_error": 0.04027403322098502,
-  "p99_error": 0.08324110052013645,
-  "hit_rate_0.05m": 0.9644
-}

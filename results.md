@@ -483,3 +483,48 @@ def r_hit(pred, true):
   - 주요 수치 결과
   - 결과에 대한 해석
   - 다음 단계에서 사용할 판단 기준 또는 결정
+
+## 2026-05-29: R-Hit@1cm Improvement Root-Cause Analysis
+
+### 실행
+
+```bash
+uv run python rhit_analysis.py
+```
+
+주요 산출물:
+
+- `reports/rhit_analysis/model_hit_summary.csv`
+- `reports/rhit_analysis/speed_quantile_hit_summary.csv`
+- `reports/rhit_analysis/boundary_samples.csv`
+- `reports/rhit_analysis/boundary_feature_summary.csv`
+- `reports/rhit_analysis/model_transition_summary.csv`
+- `reports/rhit_analysis/summary.md`
+
+### 결과
+
+- OOF hit@1cm best: `fast_shrink_tree_vs_baseline_0.5` / `0.6050`
+- OOF mean error best: `fast_shrink_tree_vs_baseline_0.5` / `0.012285 m`
+- recent velocity baseline hit@1cm: `0.5788`
+- ExtraTrees hit@1cm: `0.5975`
+- current ensemble hit@1cm: `0.6050`
+- current ensemble public score: `0.6250` / OOF 대비 `+0.0200`
+- ensemble 기준 0.008m~0.015m 경계 샘플 수: `3005`
+- recent speed quantile 4 hit@1cm best: `fast_shrink_tree_vs_baseline_0.5` / `0.3890`
+- tree -> ensemble net hit gain: `75`
+
+### 해석
+
+- 현재 후보 중 OOF `R-Hit@1cm` 최고와 평균 error 최고는 모두 `fast_shrink_tree_vs_baseline_0.5`다.
+- 단, ExtraTrees에서 ensemble로 넘어가며 1cm hit가 순증한 폭은 제한적이다.
+  - tree hit를 miss로 바꾼 샘플: `40`
+  - tree miss를 hit로 바꾼 샘플: `115`
+  - 순증: `75`
+- public score는 OOF보다 높게 나왔으므로, 현재 validation은 public subset에 대해 약간 보수적으로 보인다.
+- 그러나 최고권 0.7까지 가려면 전체 평균을 조금 줄이는 정도로는 부족하고, 1cm 근처 near-miss를 hit로 바꾸는 후처리 탐색이 필요하다.
+- 특히 speed quantile별 hit@1cm 순위와 boundary sample의 feature 분포를 사용해 다음 단계 ensemble grid를 `hit_rate_0.01m` 기준으로 다시 설계해야 한다.
+
+### 다음 판단
+
+- 다음 작업은 `9. Hit@1cm-Oriented Ensemble Search`다.
+- 기존 ensemble grid를 mean error가 아니라 hit@1cm 기준으로 재정렬하고, speed-aware/disagreement-aware/boundary-aware rule을 추가 탐색한다.

@@ -17,6 +17,7 @@
 - [x] ensemble/postprocessing 실험
 - [x] submission pipeline 생성
 - [x] public leaderboard score 기록: `submission_final.csv` = `0.625`
+- [x] R-Hit@1cm 개선 원인 분석
 
 ## Immediate Improvement Priorities
 
@@ -145,9 +146,9 @@ Expected output:
 
 ## Next Task
 
-다음 작업은 `8. R-Hit@1cm 개선 원인 분석`이다.
+다음 작업은 `9. Hit@1cm-Oriented Ensemble Search`다.
 
-이 단계에서 기존 모델/후처리가 평균 오차에는 유리하지만 `R-Hit@1cm` 최적화에는 부족한 지점을 찾고, 1cm 적중률 기준으로 실험 방향을 재설계한다.
+이 단계에서 기존 ensemble grid를 평균 error 기준이 아니라 `R-Hit@1cm` 기준으로 재탐색하고, speed-aware/disagreement-aware/boundary-aware 후처리 후보를 만든다.
 
 ## Improvement Tasks For R-Hit@1cm
 
@@ -155,34 +156,34 @@ Expected output:
 
 ### 8. R-Hit@1cm 개선 원인 분석
 
-- [ ] 기존 OOF 예측 파일 수집
+- [x] 기존 OOF 예측 파일 수집
   - `recent_velocity_2step` baseline prediction
   - `damped_velocity` baseline prediction
   - Ridge OOF prediction
   - ExtraTrees OOF prediction
   - current ensemble OOF prediction
-- [ ] 모든 후보에 대해 공식 산식과 동일한 `R-Hit@1cm` 계산
+- [x] 모든 후보에 대해 공식 산식과 동일한 `R-Hit@1cm` 계산
   - `distance = norm(pred - true)`
   - `hit_rate_0.01m = mean(distance <= 0.01)`
   - 함께 볼 보조 지표: mean, median, p90, p95, p99, hit@2cm, hit@5cm
-- [ ] 후보 비교표를 `hit_rate_0.01m` 기준으로 재정렬
+- [x] 후보 비교표를 `hit_rate_0.01m` 기준으로 재정렬
   - mean error best와 hit@1cm best가 같은지 확인
   - public score `0.625`와 OOF hit@1cm `0.6050` 차이 기록
-- [ ] 1cm 경계 샘플 정의 및 추출
+- [x] 1cm 경계 샘플 정의 및 추출
   - near-hit: `0.008m <= error < 0.010m`
   - near-miss: `0.010m <= error <= 0.015m`
   - hard-miss: `error > 0.015m`
   - 경계 샘플에서 모델별 hit/miss 전환표 생성
-- [ ] 1cm 경계 안팎 feature 분포 비교
+- [x] 1cm 경계 안팎 feature 분포 비교
   - recent speed
   - recent acceleration
   - turn/cosine direction change
   - last position coordinate
   - target distance from last position
-- [ ] speed quantile별 hit@1cm 비교
+- [x] speed quantile별 hit@1cm 비교
   - 특히 `recent_speed_quantile == 4` 구간에서 baseline/tree/ensemble 순위 확인
   - fast shrink rule이 hit@1cm에도 유효한지 확인
-- [ ] 분석 결과를 `results.md`에 해석과 함께 기록
+- [x] 분석 결과를 `results.md`에 해석과 함께 기록
   - 단순 수치 나열이 아니라 다음 실험 방향을 명시한다.
 
 Questions to answer:
@@ -199,6 +200,7 @@ Expected output:
 - `reports/rhit_analysis/boundary_samples.csv`
 - `reports/rhit_analysis/boundary_feature_summary.csv`
 - `reports/rhit_analysis/speed_quantile_hit_summary.csv`
+- `reports/rhit_analysis/model_transition_summary.csv`
 - `reports/rhit_analysis/summary.md`
 
 ### 9. Hit@1cm-Oriented Ensemble Search

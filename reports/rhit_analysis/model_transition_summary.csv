@@ -1,0 +1,6 @@
+before_model,after_model,both_hit,hit_to_miss,miss_to_hit,both_miss,net_hit_gain,before_hit_rate_0.01m,after_hit_rate_0.01m
+baseline_recent_velocity_2step,extratrees_residual_deeper,5371,417,604,3608,187,0.5788,0.5975
+extratrees_residual_deeper,fast_shrink_tree_vs_baseline_0.5,5935,40,115,3910,75,0.5975,0.605
+baseline_recent_velocity_2step,fast_shrink_tree_vs_baseline_0.5,5468,320,582,3630,262,0.5788,0.605
+baseline_damped_velocity,fast_shrink_tree_vs_baseline_0.5,4676,284,1374,3666,1090,0.496,0.605
+best_ridge,fast_shrink_tree_vs_baseline_0.5,5142,353,908,3597,555,0.5495,0.605
