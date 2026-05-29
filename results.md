@@ -683,3 +683,168 @@ uv run python make_rhit_submissions.py
 - 미세 후보 차이는 노이즈 영역(~0.002)이므로, 기존 5개 소스의 선택/앙상블 미세 튜닝은 사실상 소진됐다 (source oracle 상한 0.6816).
 - `0.65+` 돌파는 새 feature 또는 더 강한 base 모델, 특히 fast-speed 구간(hit@1cm ≈ 0.39)을 직접 겨냥한 개선에서 와야 한다.
 - 신규 후보 제출 시 OOF Δ를 0.5배 할인해 기대 public을 추정한 뒤 우선순위를 정한다.
+
+## 2026-05-29: New Signal — Along-track Deceleration Correction
+
+### 목적
+
+기존 weight/shrink/ranking 튜닝에 매몰되지 않고 **새로운 성능 향상 원천(new signal)** 을 찾는다.
+OOF 향상보다 public/private 일반화 가능성을 우선 평가한다.
+
+### 실행
+
+```bash
+uv run python explore_new_signal.py          # base predictor 신호 스캔
+uv run python explore_residual_frame.py      # motion-aligned frame residual 분해
+uv run python explore_decel_correction.py    # 전역 속도비례 보정 (실패)
+uv run python explore_persample_accel.py     # per-sample 가속 신호
+uv run python explore_accel_gain_curve.py    # gain-hit 곡선 + fold 일반화
+uv run python explore_accel_orthogonality.py # 트리와 직교성
+uv run python explore_accel_robustness.py    # 가중/게인 robustness + speed bin
+uv run python explore_accel_on_rhit.py       # 현재 best 후보에 적용
+uv run python make_accel_submissions.py      # 제출 후보 생성
+```
+
+주요 산출물:
+
+- `reports/new_signal/base_predictor_scan.csv`
+- `reports/new_signal/residual_frame_by_speed.csv`
+- `reports/new_signal/accel_submission_summary.csv`
+- `reports/new_signal/submission_summary.md`
+- `submissions/submission_accel_corrected.csv`
+- `submissions/submission_accel_blend_tree.csv`
+- `submissions/submission_accel_blend_rhitbest.csv`
+
+### 결과
+
+1. 손으로 만든 base 외삽은 포화 — `recent_velocity_2step`이 모든 LS 곡선/turn-aware/점 추가 후보를 압도(hit@1cm 0.5788). 40ms 해상도 노이즈 때문에 점·곡률을 더하면 분산만 증폭.
+2. residual을 진행방향 frame으로 분해하니 **along-track 성분에 속도 비례 음의 편향(overshoot)**: slow bin −0.0001m → fast bin −0.0055m. cross/vert 편향은 0.
+3. 전역 평균 보정은 hit@1cm를 **악화**(Δ−0.034, t=−5.4). hit@1cm는 평균이 아니라 0 근처 밀집도에 좌우되는데 평균은 overshoot 꼬리에 끌려가기 때문. (MSE 목적이 hit를 잘못 최적화하는 현상의 재확인)
+4. **per-sample along-track 가속도 보정이 새 신호**: `pred = base + g·a_along·along_dir`, 물리 게인 g=0.5·T²≈0.0032.
+   - gain–hit 곡선이 매끈한 단봉, 봉우리 ~0.002~0.0035에서 hit 0.61.
+   - 고정 물리 게인에서 5개 fold 전부 개선 (튜닝 0, 결정론적).
+   - accel_corrected 단독 hit@1cm = **0.6105** (base 0.5788, ExtraTrees 0.5975 초과).
+5. **트리와 직교**: `0.5·tree + 0.5·accel_corrected` = **0.6205~0.6248**, 트리와 accel 둘 다 초과. per-fold Δ=+0.0230, **t=21.0**, 전 fold 개선.
+6. **약점 구간(fast bin 4) 치료**: tree 0.3515(base 0.3855보다 나빴음) → blend 0.4145 (+6.3%p). 빠른 모기 감속이라는 물리와 정합.
+7. robustness: 블렌드 가중 0.2~0.6 평탄(0.620~0.623), 게인 0.002~0.004 평탄(0.620~0.626). knife-edge 아님 → 과적합 아님.
+8. 현재 best 후보 결합(OOF):
+   - `0.5·legacy_tree + 0.5·accel_corrected` = 0.6248 (가장 직교/깨끗)
+   - `0.5·rhit_best + 0.5·accel_corrected` = 0.6273 (최고 OOF)
+   - rhit_best에 보정 직접 더하기는 악화(−0.0065): speed_bin_shrink가 이미 부분 처리해 이중 계산.
+
+### 해석 (일반화 우선 평가)
+
+- 이 신호는 **물리 상수 기반 결정론적 보정**이라 게인을 OOF로 최적화하지 않았다. 따라서 앞서 측정한 튜닝물의 public 전이율(~0.5배)이 아니라 거의 100%에 가까운 전이를 기대한다.
+- 일반화 근거: (a) 게인 물리 앵커, (b) 가중·게인 모두 넓은 평탄대, (c) 5개 fold 전부 개선 t=21, (d) 물리 메커니즘(감속) 존재, (e) 트리와 직교, (f) test 보정 크기(평균 5.0mm)가 train 편향 스케일과 일치.
+- `submission_accel_corrected.csv`(학습 파라미터 0)는 신호 전이율을 직접 측정하는 control이다.
+
+### 다음 판단
+
+- public 검증이 최종 일반화 판정이다. 제출 우선순위:
+  1. `submission_accel_blend_rhitbest.csv` (OOF 0.6273) — 최고 OOF
+  2. `submission_accel_blend_tree.csv` (OOF 0.6248) — 가장 직교/해석 명확
+  3. `submission_accel_corrected.csv` (OOF 0.6049) — 순수 신호 전이율 control
+- 기존 public best 0.6302와 비교해 blend 후보가 넘으면 새 신호가 일반화됨이 확정된다.
+- 추가 방향: accel_corrected를 새 base로 삼아 residual 모델 재학습(현재는 post-hoc 블렌드), cross/vert 잔차 전용 모델.
+
+## 2026-05-29: New Signal — Public Validation Result
+
+### 제출 결과
+
+| submission | OOF hit@1cm | public | OOF→public 갭 | vs 기존 best(0.6302) |
+| --- | ---: | ---: | ---: | ---: |
+| `submission_accel_blend_rhitbest.csv` | 0.6273 | **0.6426** | +0.0153 | +0.0124 |
+| `submission_accel_blend_tree.csv` | 0.6248 | **0.6426** | +0.0178 | +0.0124 |
+| `submission_accel_corrected.csv` (0 params) | 0.6049 | 0.6298 | +0.0249 | −0.0004 |
+
+### 해석
+
+- **새 public best = 0.6426** (기존 0.6302 대비 +0.0124). along-track 감속 신호가 public에서 검증됐다.
+- **전이율이 결정적으로 높다.** baseline(public 0.625) 대비:
+  - blend 후보: OOF Δ +0.0198~0.0223 → public Δ +0.0176, **전이율 79~89%**.
+  - 이전 튜닝물(rhit_best 68%, speed_aware 47%)보다 월등. "결정론적 물리 보정은 거의 그대로 전이된다"는 가설이 실측으로 확정됐다.
+- **파라미터 0개 보정(0.6298)이 전체 튜닝 파이프라인(rhit_best 0.6302)과 동률.** 병목은 모델 복잡도가 아니라 신호였다. 기존 9~10번의 미세 튜닝은 사실상 이 물리 신호 하나로 대체 가능했다.
+- 두 blend가 public에서 **동률(0.6426)** — OOF 차이(0.6273 vs 0.6248)는 노이즈였다. 미세 OOF 차이를 좇지 말라는 교훈 재확인.
+
+### 다음 방향
+
+1. **accel_corrected를 새 base로 residual 모델 재학습** (현재는 post-hoc 0.5 블렌드). 트리가 along 보정 후 남은 cross/vert 잔차에 집중 → blend보다 더 깔끔한 통합 가능.
+2. **cross-track / vertical 직교 신호 탐색.** along-track에서 큰 신호를 찾았으니, 선회(turn-rate)·수직(상승/하강) 성분에 유사한 per-sample 신호가 있는지 진단. 있으면 또 하나의 직교 이득.
+3. 미세 가중/게인 튜닝은 금지 (전이 안 됨, 노이즈). 새 물리 신호 위주로만 진행.
+
+## 2026-05-29: New Signal — 추가 탐색과 수렴 근거
+
+새 public best(0.6426) 확보 후, 다른 new signal 원천이 더 있는지 탐색했다.
+
+### 실행
+
+```bash
+uv run python explore_frame_accel.py            # cross/vert 축 가속 신호
+uv run python explore_retrain_on_accel_base.py  # along-corrected를 새 base로 재학습 + HistGBM
+```
+
+### 결과 (모두 5-fold OOF)
+
+1. **cross-track / vertical 가속 신호 없음.**
+   - cross: gain–hit 곡선이 g=0에서 봉우리, 물리 게인은 악화(Δ−0.040, 전 fold 악화).
+   - vert: 거의 평탄(0.6071 vs 0.6049), 물리 게인 부호 반대.
+   - 3축 동시 물리 보정 = 0.5338 (along 단독 0.6049보다 크게 악화).
+   - 물리 해석: 감속(drag)은 매끈·지속적이라 예측 가능하지만, 선회는 불규칙/자발적이라 80ms 동안 지속되지 않아 신호가 안 된다.
+2. **재학습 통합 / 더 강한 학습기도 블렌드를 못 넘음.**
+   - ExtraTrees new base + a_along feature = 0.6110 (old base tree 0.5974 대비 +0.0136).
+   - HistGradientBoosting = 0.5847 (오히려 낮음).
+   - 현재 블렌드 0.6273 미달. full ML 잔차(MSE 최적)가 hit@1cm에 overshoot하기 때문. 블렌드의 0.5 가중이 잔차를 절반 shrink하는 효과로 hit에 유리.
+
+### 해석 (탐색 수렴)
+
+- along-track 감속이 이 문제의 **주요 미착취 물리 신호였고, 이제 발견·public 검증(0.6426) 완료**.
+- 동일 방법론으로 cross/vert/강학습기/재학습을 점검했으나 **유의한 추가 이득 없음**.
+- 남은 개선은 shrink/weight 미세 튜닝 영역인데, 이는 전이가 안 되고(앞서 47~68%) goal이 금지한 방향이다.
+- 따라서 현재 feature/source 집합에서는 탐색이 수렴했다고 판단한다. 추가 도약은 새 데이터 표현(예: 궤적 형태 매칭, 외부 물리 모델)이나 private 안정성 검증 쪽에서 와야 한다.
+
+### 현재 권장 최종 후보
+
+- `submission_accel_blend_rhitbest.csv` = public **0.6426** (최고, 검증됨).
+- 동률인 `submission_accel_blend_tree.csv`(0.6426)는 더 단순/직교적이라 private shake-up 위험이 낮을 수 있어 보조 보존.
+
+## 2026-05-29: New Signal — Trajectory kNN (직교성 검증, 음성)
+
+### 목적
+
+남은 유일한 직교 신호 후보로 궤적 kNN을 검증한다: 정규화(회전·위치 불변) 운동 특징
+공간에서 유사 궤적의 실제 +80ms 잔차를 비모수적으로 평균해 예측.
+
+### 실행
+
+```bash
+uv run python explore_traj_knn.py
+```
+
+설계: residual=target-base를 각 샘플 고유 frame(along/cross/vert) 스칼라로 분해→
+이웃 평균→query frame 재구성. 누수 차단(이웃은 다른 fold에서만, 스케일러도 train fold 적합).
+
+### 결과 (5-fold OOF)
+
+- kNN k-sweep robust: k=25~400 모두 base 초과, 전 fold 개선. peak k=100 = **0.6082**.
+- 그러나 직교성 없음:
+  - kNN 단독 0.6082 ≈ accel_corrected 0.6049 (같은 신호 재현).
+  - (kNN+accel+tree)/3 = 0.6240 < 기존 best(tree+accel) 0.6248.
+  - accel + kNN_post-residual(k=100/200) = 0.6177/0.6186 < 0.6248.
+  - 0.5*(accel+kNN_post)+0.5*tree = 0.6186 < 0.6248.
+
+### 해석
+
+- 궤적 kNN은 **새 직교 신호가 아니다.** 정규화 frame에서 유사 운동 이웃을 평균하면
+  결국 along-track 감속 관계를 비모수적으로 재발견할 뿐이다(kNN≈accel_corrected).
+- post-physics 잔차(cross/vert/비선형)는 kNN보다 ExtraTrees가 더 잘 잡는다.
+- 따라서 현재 표현(운동 특징 + frame 잔차)에서 along-track 물리 외에 추가로 짜낼
+  독립 신호는 보이지 않는다.
+
+### 종합 결론 (탐색 수렴)
+
+- **발견·검증된 새 신호: along-track 감속 보정** → public 0.6302 → **0.6426** (+0.0124), 전이율 79~89%.
+- 점검 후 소진 확인: cross/vert 가속(음성), 강학습기 HistGBM(음성), 재학습 통합(블렌드 미달), 궤적 kNN(직교 아님).
+- 남은 개선은 shrink/weight 미세 튜닝(전이 안 됨, goal 금지)뿐. 현재 source/표현 집합에서 탐색은 수렴했다.
+- 추가 도약은 본질적으로 다른 데이터/표현(예: 외부 물리 동역학 모델, 더 긴 관측 horizon)이나
+  private 안정성 확보 쪽에서만 가능할 것으로 판단한다.
+- 최종 권장 제출: `submission_accel_blend_rhitbest.csv` (public 0.6426).
