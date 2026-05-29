@@ -848,3 +848,112 @@ uv run python explore_traj_knn.py
 - 추가 도약은 본질적으로 다른 데이터/표현(예: 외부 물리 동역학 모델, 더 긴 관측 horizon)이나
   private 안정성 확보 쪽에서만 가능할 것으로 판단한다.
 - 최종 권장 제출: `submission_accel_blend_rhitbest.csv` (public 0.6426).
+
+---
+
+## New Signal — Latency(time-scale) 후보 직교성 검증 + Frenet 후보 발견 (외부 코드 PB 0.6822 분석 후속)
+
+- 작업 일자: 2026-05-29
+- 데이터: artifacts/features/{train,test}_features.parquet (10000행), split_assignments.parquet(random_kfold), tree_models/oof_predictions.csv
+- 목적: 공유 노트북 "PB_0.6822 코드공유.ipynb"(public 0.6822) 분석 결과, 내가 안 본 직교 축인
+  **latency(time-scale) 후보**의 신호 유무를 accel 신호와 동일 잣대로 검증. (goal ②단계)
+- 처리: 상대 노트북 make_candidates를 그대로 이식(explore_latency_candidates.py).
+  후보 = p0 + d1c·(v_scale·ts)·d1 + par·(a_scale·ts²)·acc_par + perp·(...)·acc_perp,
+  horizon=2(v_scale=a_scale=1). acc=d1−d2, tangent=d1/|d1|.
+
+### 결과 (5-fold OOF, hit@1cm)
+
+- 단일 후보: base(p0+2d1)=0.5788, accel_corrected(내 새 base)=0.6049, **frenet_best(par0.96,perp-0.08)=0.6296**, tree=0.5975.
+- (1) time_scale sweep(frenet_best, ts 0.80~1.20): **peak가 정확히 ts=1.00(0.6296), 양쪽 매끈한 급강하.**
+  → 전역(deterministic) latency 보정은 신호 없음(음성).
+- (2) 전 fold 일관성: frenet_best가 5개 fold 모두에서 base·accel_corrected를 상회(robust).
+- (3) per-sample 오라클 headroom(선택 상한):
+  - base+accel = 0.6402
+  - base+accel+latency(5종 ts) = **0.6901 (+0.0499)**
+  - +turn(2종) = 0.7001, +tree = 0.7163
+  → per-sample로는 latency 후보가 **큰 직교 선택 여지**를 만든다.
+- 직교성 빠른체크(selector 없이 평균/블렌드): latency 평균 0.6296, 0.5·accel+0.5·frenet 0.6201,
+  0.5·frenet+0.5·tree 0.6224(<0.6296). → 단순 평균/블렌드로는 headroom 회수 불가, **per-sample 선택 필요.**
+
+### 해석
+
+- **latency는 "전역 보정 신호"로는 음성, "per-sample 선택 신호"로는 강한 양성.** 노트북이 selector로
+  0.63→0.68을 만든 핵심이 여기(오라클 0.69~0.72) 있다. 단순 결정론 보정/블렌드로는 회수 안 됨.
+- **부수 발견(즉시 가치): frenet_best 단일 후보 0.6296이 내 기존 결정론·블렌드 best(0.6273)를 능가.**
+  내 accel 보정(GAIN=0.5T²=0.0032)이 along 감속을 과소보정했고, frenet의 ~1×acc_par 보정이 더 정확.
+  tree와 블렌드하면 오히려 하락(frenet_best가 단독으로 dominant). 결정론이라 전이율 높을 것으로 기대.
+
+### 후속 작업
+
+- 제출 후보 생성: submission_frenet_best.csv(par0.96/perp-0.08), submission_frenet_par100.csv(par1.0/perp0).
+  → public 검증 필요(예상: accel 전이율 79~89% 적용 시 0.65 내외).
+- goal ① boundary-weighting 검증으로 진행. ②의 오라클 headroom(+0.05)이 ③(정규화 selector)을 강하게 정당화.
+
+---
+
+## New Signal — Boundary-weighting + frenet base capped-residual 통합 (goal ①)
+
+- 작업 일자: 2026-05-29
+- 데이터: train/test_features.parquet, split_assignments(random_kfold). 학습기: ExtraTrees(기존 config 동일).
+- 목적: 노트북(PB 0.6822)의 두 핵심 기법 검증 — (a) 1cm boundary-weighting, (b) 강한 물리 base 위
+  Frenet local-frame **capped tiny residual** 통합. (goal ①)
+- 처리: base=frenet_best(0.6296). residual=cap(target−base, 0.006)를 local frame(t,n,b) 스칼라로 변환,
+  ExtraTrees가 학습→재구성·cap→base+corr. weight 스킴: boundary[0.007,0.017]=1.0, easy=0.20, far=0.04.
+  누수 없는 5-fold OOF. (explore_boundary_weighting.py)
+
+### 결과 (5-fold OOF, hit@1cm)
+
+- base frenet_best = 0.6296. (boundary band 비율 0.369 / easy 0.462 / far 0.169)
+- **frenet_best + capped local-frame residual tree:**
+  - uniform weight = **0.6427** (전 fold > base)
+  - boundary weight = **0.6442** (전 fold > base) — **역대 최고 OOF**
+- 대조(base=recent_velocity_2step): uniform 0.6200 → boundary 0.6203.
+
+### 해석 (둘 다 양성)
+
+- **boundary-weighting 양성**: frenet base +0.0015, recent base +0.0003. 작지만 두 base 모두 일관 개선.
+  메트릭(1cm 경계)에 직접 정렬되는 저비용 기법으로 확인.
+- **더 중요한 발견**: 앞서 frenet_best를 tree와 단순 블렌드하면 하락(0.6279<0.6296)했으나,
+  **capped local-frame 잔차로 통합하면 0.6296→0.6442로 상승.** "강한 물리 base + tiny capped Frenet
+  correction"(노트북 원리)이 단순 좌표 평균보다 본질적으로 우월. cap=0.006로 보정 크기 평균 1.3mm(p95 3.3mm),
+  결정론 base가 지배 → 전이 리스크 낮음.
+
+### 후속 작업
+
+- 제출 후보: submission_frenet_resid_boundary.csv (OOF 0.6442). public 검증 필요.
+- ②·① 모두 양성 → goal ③ 소규모 정규화 selector 진행. ②의 오라클 headroom(base+accel+latency=0.69,
+  +turn 0.70, +tree 0.72)이 per-sample 후보 선택의 큰 여지를 보장.
+
+---
+
+## New Signal — 소규모 정규화 candidate selector (goal ③)
+
+- 작업 일자: 2026-05-29
+- 데이터: train/test_features.parquet, split_assignments. 학습기: 얕은 HistGradientBoosting(max_depth=3, l2=1.0).
+- 목적: ②의 오라클 headroom(결정론 8후보 0.6852, +tree 0.7038)을 per-sample 선택으로 회수.
+  과적합 방어: 출력=후보 convex combination(자유 회귀 금지), rotation-invariant feature, boundary-weight,
+  얕은 학습기, frenet prior. (explore_selector.py / make_selector_submission.py)
+- 후보군: base, frenet_best/par100/par090, lat_092, lat_108, turn_neg, turn_pos (+tree 변형).
+
+### 결과 (5-fold OOF, hit@1cm)
+
+- 오라클: 결정론 8후보 0.6852, +tree 0.7038.
+- **soft(가중평균)**: tau 0.002~0.008에서 0.6297~0.6352 — frenet+resid(0.6442)에 미달.
+  → hit@1cm은 후보 평균이 1cm 공을 벗어나게 해 불리. 메트릭은 commit을 선호.
+- **argmax(per-sample 단일 후보 선택)**: 결정론 **0.6443**, +tree **0.6464** — 전 fold 일관, 역대 최고 OOF.
+- 선택 분포(test): turn_neg 2365, lat_092 1993, lat_108 1276, base 1436 … → latency/turn 후보가
+  실제로 대량 선택됨. ②의 직교 신호가 per-sample로 회수됨을 확증.
+
+### 해석 (양성이나 수확 체감)
+
+- selector는 latency/turn의 per-sample 신호를 실제로 회수(argmax 0.6443~0.6464 > frenet_best 0.6296).
+- 그러나 경량 sklearn selector는 오라클(0.70)의 ~23%만 회수, ①(frenet+resid 0.6442)을 겨우 +0.002 상회.
+- **0.68(노트북)에 도달하려면 경량 selector로는 부족.** 노트북은 attn-GRU + pairwise rank loss + distillation
+  + 물리 증강 + seed ensemble로 오라클 회수율을 크게 끌어올린다. 그 본체가 0.65→0.68의 핵심.
+
+### 종합 (외부 코드 PB 0.6822 차용 결과)
+
+- 차용으로 얻은 결정론/경량 개선: 기존 best 블렌드 OOF 0.6273 → **frenet+resid 0.6442 / selector argmax 0.6464** (+0.017~0.019).
+- 제출 후보(OOF): submission_frenet_best.csv(0.6296, 결정론 floor), submission_frenet_resid_boundary.csv(0.6442),
+  submission_selector_argmax.csv(0.6443), submission_selector_argmax_tree.csv(0.6464). → public 검증 대기.
+- 추가 도약(→0.68)은 본질적으로 노트북의 deep selector+regularization+ensemble 전체 이식이 필요(torch 환경·대공수).
